@@ -76,7 +76,7 @@ class SurvivorStrategy:
     PS: This will only work with Zerodha broker out of the box. For Fyers, there needs to be some straight forward changes to get quotes, place orders etc.
     """
     
-    def __init__(self, broker, config, order_manager):
+    def __init__(self, broker, config, order_manager, mode='live'):
         # Assign config values as instance variables with 'strat_var_' prefix
         for k, v in config.items():
             setattr(self, f'strat_var_{k}', v)
@@ -84,6 +84,7 @@ class SurvivorStrategy:
         self.broker = broker
         self.symbol_initials = self.strat_var_symbol_initials
         self.order_manager = order_manager  # Store OrderTracker
+        self.mode = mode
         self.broker.download_instruments()
         self.instruments = self.broker.instruments_df[self.broker.instruments_df['tradingsymbol'].str.startswith(self.symbol_initials)]   # For Zerodha
         if self.instruments.shape[0] == 0:
@@ -91,8 +92,9 @@ class SurvivorStrategy:
             logger.error(f"Instument {self.symbol_initials} not found. Please check the symbol initials")
             return
         
-        self.strike_difference = None      
-        self._initialize_state()
+        self.strike_difference = None
+        if self.mode == 'live':
+            self._initialize_state()
         
         # Calculate and store strike difference for the option series
         self.strike_difference = self._get_strike_difference(self.symbol_initials)
@@ -102,36 +104,32 @@ class SurvivorStrategy:
         symbol_code = "NSE:NIFTY 50"
         return self.broker.get_quote(symbol_code)
 
-    def _initialize_state(self):
-
+    def initialize_state(self, initial_price=None):
         # Initialize reset flags - these track when reset conditions are triggered
-        self.pe_reset_gap_flag = 0  # Set to 1 when PE trade is executed
-        self.ce_reset_gap_flag = 0  # Set to 1 when CE trade is executed
-        
-        # Get current market data for initialization
-        current_quote = self._nifty_quote()
-        print(current_quote)  # Debug output
-        
+        self.pe_reset_gap_flag = 0
+        self.ce_reset_gap_flag = 0
+
+        current_price = initial_price
+        if not current_price:
+            # Get current market data for initialization
+            current_quote = self._nifty_quote()
+            current_price = current_quote[self.strat_var_index_symbol]['last_price']
+
         # Initialize PE reference value
         if self.strat_var_pe_start_point == 0:
-            # Use current market price as starting reference
-            self.nifty_pe_last_value = current_quote[self.strat_var_index_symbol]['last_price']
-            logger.debug(f"Nifty PE Start Point is 0, so using LTP: {self.nifty_pe_last_value}")
+            self.nifty_pe_last_value = current_price
+            logger.debug(f"Nifty PE Start Point is 0, using LTP: {self.nifty_pe_last_value}")
         else:
-            # Use configured starting point
             self.nifty_pe_last_value = self.strat_var_pe_start_point
 
         # Initialize CE reference value
         if self.strat_var_ce_start_point == 0:
-            # Use current market price as starting reference
-            self.nifty_ce_last_value = current_quote[self.strat_var_index_symbol]['last_price']
-            logger.debug(f"Nifty CE Start Point is 0, so using LTP: {self.nifty_ce_last_value}")
+            self.nifty_ce_last_value = current_price
+            logger.debug(f"Nifty CE Start Point is 0, using LTP: {self.nifty_ce_last_value}")
         else:
-            # Use configured starting point
             self.nifty_ce_last_value = self.strat_var_ce_start_point
-            
-        logger.info(f"Nifty PE Start Value during initialization: {self.nifty_pe_last_value}, "
-                   f"Nifty CE Start Value during initialization: {self.nifty_ce_last_value}")
+
+        logger.info(f"Nifty PE Start Value: {self.nifty_pe_last_value}, CE Start Value: {self.nifty_ce_last_value}")
 
     def _get_strike_difference(self, symbol_initials):
         if self.strike_difference is not None:
@@ -615,7 +613,6 @@ if __name__ == "__main__":
     import argparse
     from dispatcher import DataDispatcher
     from orders import OrderTracker
-    from strategy.survivor import SurvivorStrategy
     from brokers.zerodha import ZerodhaBroker
     from logger import logger
     from queue import Queue
