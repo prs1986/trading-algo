@@ -2,3 +2,6 @@
 .venc
 __pycache__/
 *.log
+build/
+*.egg-info/
+ backtest_results.csv

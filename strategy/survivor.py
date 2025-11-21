@@ -4,6 +4,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import yaml
 from logger import logger
+from datetime import datetime
 
 class SurvivorStrategy:
     """
@@ -76,7 +77,7 @@ class SurvivorStrategy:
     PS: This will only work with Zerodha broker out of the box. For Fyers, there needs to be some straight forward changes to get quotes, place orders etc.
     """
     
-    def __init__(self, broker, config, order_manager):
+    def __init__(self, broker, config, order_manager, backtest=False):
         # Assign config values as instance variables with 'strat_var_' prefix
         for k, v in config.items():
             setattr(self, f'strat_var_{k}', v)
@@ -84,19 +85,29 @@ class SurvivorStrategy:
         self.broker = broker
         self.symbol_initials = self.strat_var_symbol_initials
         self.order_manager = order_manager  # Store OrderTracker
-        self.broker.download_instruments()
-        self.instruments = self.broker.instruments_df[self.broker.instruments_df['tradingsymbol'].str.startswith(self.symbol_initials)]   # For Zerodha
-        if self.instruments.shape[0] == 0:
-            logger.error(f"No instruments found for {self.symbol_initials}")
-            logger.error(f"Instument {self.symbol_initials} not found. Please check the symbol initials")
-            return
+        self.backtest = backtest
+        self.pnl = 0
+        self.positions = {}
+        self.trades = []
+
+        if not self.backtest:
+            self.broker.download_instruments()
+            self.instruments = self.broker.instruments_df[self.broker.instruments_df['tradingsymbol'].str.startswith(self.symbol_initials)]   # For Zerodha
+            if self.instruments.shape[0] == 0:
+                logger.error(f"No instruments found for {self.symbol_initials}")
+                logger.error(f"Instument {self.symbol_initials} not found. Please check the symbol initials")
+                return
+        else:
+            import pandas as pd
+            self.instruments = pd.DataFrame()
         
         self.strike_difference = None      
         self._initialize_state()
         
-        # Calculate and store strike difference for the option series
-        self.strike_difference = self._get_strike_difference(self.symbol_initials)
-        logger.info(f"Strike difference for {self.symbol_initials} is {self.strike_difference}")
+        if not self.backtest:
+            # Calculate and store strike difference for the option series
+            self.strike_difference = self._get_strike_difference(self.symbol_initials)
+            logger.info(f"Strike difference for {self.symbol_initials} is {self.strike_difference}")
 
     def _nifty_quote(self):
         symbol_code = "NSE:NIFTY 50"
@@ -420,6 +431,17 @@ class SurvivorStrategy:
         # Calculate target strike price
         target_strike = ltp + symbol_gap
         
+        if self.backtest:
+            # In backtest mode, we'll just return a mock instrument
+            # A more advanced implementation would involve loading a list of historical instruments
+            return {
+                'tradingsymbol': f'NIFTY{self.strat_var_symbol_initials[-4:]}{option_type}{int(target_strike)}',
+                'strike': int(target_strike),
+            }
+
+        if self.instruments.empty:
+            return None
+
         # Filter instruments for matching criteria
         df = self.instruments[
             (self.instruments['tradingsymbol'].str.startswith(self.strat_var_symbol_initials)) &
@@ -545,6 +567,78 @@ class SurvivorStrategy:
         # Add to order tracking system
         self.order_manager.add_order(order_details)
         
+        if self.backtest:
+            price = self.broker.get_quote(self.strat_var_index_symbol)[self.strat_var_index_symbol]['last_price']
+            if symbol not in self.positions:
+                self.positions[symbol] = {'quantity': 0, 'entry_price': 0}
+            self.positions[symbol]['quantity'] += quantity
+            self.positions[symbol]['entry_price'] = (self.positions[symbol]['entry_price'] * (self.positions[symbol]['quantity'] - quantity) + price * quantity) / self.positions[symbol]['quantity'] if self.positions[symbol]['quantity'] > 0 else 0
+            self.trades.append({'symbol': symbol, 'quantity': quantity, 'price': price, 'timestamp': datetime.now(), 'pnl': 0})
+
+    def get_trades(self):
+        """
+        Returns the list of trades.
+        """
+        return self.trades
+
+    def on_ticks_update(self, ticks):
+        """
+        Main strategy execution method called on each tick update
+
+        Args:
+            ticks (dict): Market data containing 'last_price' and other tick information
+
+        This is the core method that:
+        1. Extracts current price from tick data
+        2. Evaluates PE trading opportunities
+        3. Evaluates CE trading opportunities
+        4. Applies reset logic for reference values
+
+        Called externally by the main trading loop when new market data arrives
+        """
+        current_price = ticks['last_price']
+
+        # Process trading opportunities for both sides
+        self._handle_pe_trade(current_price)  # Handle Put option opportunities
+        self._handle_ce_trade(current_price)  # Handle Call option opportunities
+
+        # Apply reset logic to adjust reference values
+        self._reset_reference_values(current_price)
+
+        # Update PnL in backtest mode
+        if self.backtest:
+            self._update_pnl(ticks)
+
+    def _update_pnl(self, ticks):
+        """
+        Updates the PnL based on the current market price.
+        """
+        self.pnl = 0
+        for symbol, position in self.positions.items():
+            if 'last_price' in ticks:
+                current_price = ticks['last_price']
+                self.pnl += (current_price - position['entry_price']) * position['quantity']
+
+
+    def get_pnl(self):
+        """
+        Returns the current profit and loss.
+        """
+        return self.pnl
+
+    def close_positions(self, ticks):
+        """
+        Closes all open positions.
+        """
+        if not self.backtest:
+            return
+
+        for symbol, position in self.positions.items():
+            if position['quantity'] > 0:
+                price = self.broker.get_quote(self.strat_var_index_symbol)[self.strat_var_index_symbol]['last_price']
+                self.pnl += (price - position['entry_price']) * position['quantity']
+                self.trades.append({'symbol': symbol, 'quantity': -position['quantity'], 'price': price, 'timestamp': datetime.now(), 'pnl': (price - position['entry_price']) * position['quantity']})
+                self.positions[symbol]['quantity'] = 0
 
     def _log_stable_market(self, current_val):
         """

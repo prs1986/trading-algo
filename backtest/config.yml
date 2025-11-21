@@ -1,0 +1,10 @@
+backtest_parameters:
+  from_date: "2022-01-01T09:15:00.000Z"
+  to_date: "2022-01-03T15:30:00.000Z"
+  stock_code: "NIFTY"
+  exchange_code: "NSE"
+  interval: "1minute"
+  product_type: "cash"
+  expiry_date: ""
+  right: ""
+  strike_price: ""
