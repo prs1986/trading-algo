@@ -1,0 +1,31 @@
+# Backtest Period
+from_date: '2022-01-01'
+to_date: '2022-01-31'
+
+# Initial Capital
+initial_cash: 1_000_000
+
+# Transaction Costs
+transaction_cost_bps: 0.001
+slippage_bps: 0.0005
+
+# Base Strangle Setup
+strangle_init_day: 3  # Wednesday
+base_strangle_qty: 1
+
+# Survivor Algo Parameters
+pe_start: 17500
+ce_start: 16500
+pe_gap: 30
+ce_gap: 30
+pe_symbol_gap: 300
+ce_symbol_gap: 300
+pe_reset_gap: 90
+ce_reset_gap: 90
+pe_qty: 1
+ce_qty: 1
+reset_buffer: 10
+min_premium: 15
+
+# Holidays (placeholder)
+holidays: []
