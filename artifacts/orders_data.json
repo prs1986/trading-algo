@@ -1,0 +1,10 @@
+{
+    "mock_order_id": {
+        "order_id": "mock_order_id",
+        "symbol": "NIFTY5807CE17228",
+        "transaction_type": "SELL",
+        "quantity": 75,
+        "price": null,
+        "timestamp": "2025-11-21T17:55:59.067624"
+    }
+}
