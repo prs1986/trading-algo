@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICICI Breeze Historical Data Portal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ICICI Breeze Historical Data Portal</h1>
+            <p>Download daily historical data for all NSE equity securities using the Breeze API</p>
+        </header>
+        <main>
+            <div class="grid-container">
+                <div class="card">
+                    <h2>API Credentials</h2>
+                    <p>Credentials are handled securely by the server.</p>
+                </div>
+                <div class="card">
+                    <h2>Date Range</h2>
+                    <form id="download-form">
+                        <div class="form-group">
+                            <label for="from-date">From Date</label>
+                            <input type="date" id="from-date" name="from-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="to-date">To Date</label>
+                            <input type="date" id="to-date" name="to-date" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2>Download Progress</h2>
+                    <div class="progress-bar">
+                        <div class="progress" id="progress-bar"></div>
+                    </div>
+                    <p id="progress-text">0%</p>
+                </div>
+                <div class="card">
+                    <h2>Activity Log</h2>
+                    <div id="activity-log" class="activity-log"></div>
+                </div>
+                <div class="card full-width">
+                    <h2>Security Selection</h2>
+                    <div class="form-group">
+                        <label for="security-type">Security Type</label>
+                        <select id="security-type" name="security-type">
+                            <option value="equity">Equity</option>
+                            <option value="options">Options</option>
+                            <option value="futures">Futures</option>
+                        </select>
+                    </div>
+                    <div id="equity-options" class="security-options">
+                        <div class="form-group">
+                            <label for="equity-universe">Universe</label>
+                            <select id="equity-universe" name="equity-universe">
+                                <option value="nifty50">NIFTY 50</option>
+                                <!-- Add more universes here -->
+                            </select>
+                        </div>
+                    </div>
+                    <div id="options-options" class="security-options" style="display: none;">
+                        <div class="form-group">
+                            <label for="options-underlying">Underlying</label>
+                            <input type="text" id="options-underlying" name="options-underlying" value="NIFTY">
+                        </div>
+                        <div class="form-group">
+                            <label for="options-strikes">Strikes</label>
+                            <input type="checkbox" id="options-atm" name="options-atm" checked>
+                            <label for="options-atm">ATM</label>
+                            <input type="number" id="options-otm" name="options-otm" min="0" value="2">
+                            <label for="options-otm">OTM Strikes</label>
+                             <input type="number" id="options-itm" name="options-itm" min="0" value="0">
+                            <label for="options-itm">ITM Strikes</label>
+                        </div>
+                    </div>
+                    <div id="futures-options" class="security-options" style="display: none;">
+                        <div class="form-group">
+                            <label for="futures-underlying">Underlying</label>
+                            <input type="text" id="futures-underlying" name="futures-underlying" value="NIFTY">
+                        </div>
+                        <div class="form-group">
+                            <label for="futures-expiry">Expiry</label>
+                            <select id="futures-expiry" name="futures-expiry">
+                                <option value="current">Current Month</option>
+                                <option value="next">Next Month</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" form="download-form" class="btn">Download Data</button>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="/static/script.js"></script>
+</body>
+</html>
