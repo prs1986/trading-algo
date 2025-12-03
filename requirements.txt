@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+breeze-connect
+httpx
+beautifulsoup4
+rsa
+jinja2
+pandas
+requests
+sse-starlette
+PyYAML
+pyotp
