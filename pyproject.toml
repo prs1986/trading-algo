@@ -14,4 +14,8 @@ dependencies = [
     "pyyaml>=6.0.2",
     "ratelimit>=2.2.1",
     "requests>=2.31.0",
+    "breeze-connect>=1.0.0",
 ]
+
+[tool.setuptools]
+packages = ["brokers", "strategy", "backtest"]
